@@ -128,7 +128,10 @@ export function formatReport(summary: ReportSummary, opts: { color?: boolean } =
 
   const label = (text: string): string => paint(text, 'dim', color);
   lines.push(`${label('Requests        ')} ${reqCount}`);
-  lines.push(`${label('Total cost      ')} ${paint(totalCost, 'green', color)}`);
+  const missing = (s.unpricedModels ?? []).reduce((sum, row) => sum + row.requests, 0);
+  const costLabel = missing ? 'Priced subtotal ' : 'Total cost      ';
+  lines.push(`${label(costLabel)} ${paint(totalCost, 'green', color)}`);
+  if (missing) lines.push(`Unpriced requests excluded from spend and savings: ${missing}`);
   lines.push(`${label('Est. saved      ')} ${paint(estSaved, 'green', color)} (${tokensSaved} tokens)`);
   lines.push(`${label('Shadow cost     ')} ${paint(shadowCost, 'yellow', color)}`);
   lines.push(`${label('Avg degradation ')} ${avgDeg}`);
@@ -233,6 +236,7 @@ const CSV_COLUMNS: ReadonlyArray<keyof RequestEvent> = [
   'qualityScore',
   'status',
   'durationMs',
+  'unpriced',
 ];
 
 /** Escape a single CSV field per RFC 4180 (quote if it contains , " CR or LF). */

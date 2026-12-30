@@ -1,6 +1,6 @@
 {
   "version": "2026-06-16",
-  "_note": "Prices are USD per 1,000,000 tokens. Approximate, user-updatable. Model lookup is exact first, then longest-prefix match (e.g. 'claude-opus-4-8' matches 'claude-opus-4'). Update freely; this file is hot-reloaded on `start`.",
+  "_note": "Prices are USD per 1,000,000 tokens. Approximate, user-updatable. Model lookup is exact first, then strip a single -YYYYMMDD or -YYYY-MM-DD snapshot suffix. Update freely; this file is hot-reloaded on `start`.",
   "models": {
     "anthropic": {
       "claude-opus-4": { "input": 15, "output": 75, "cacheRead": 1.5, "cacheWrite": 18.75 },

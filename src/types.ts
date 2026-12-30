@@ -37,6 +37,8 @@ export interface CostBreakdown {
   cacheReadUSD: number;
   cacheWriteUSD: number;
   totalUSD: number;
+  /** Numeric totals exclude this usage when its rate is missing. */
+  unpriced?: boolean;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -63,9 +65,9 @@ export interface PricingTable {
 /** Resolves model prices and computes cost. Implemented in pricing.ts. */
 export interface Pricing {
   readonly version: string;
-  /** Exact match first, then longest-prefix match; undefined if unknown. */
+  /** Exact match first, then a dated snapshot of an exact model ID, undefined if unknown. */
   priceFor(provider: ProviderId, model: string | undefined): ModelPrice | undefined;
-  /** Compute cost; unknown models cost 0 (and should be surfaced as a warning upstream). */
+  /** Compute cost; unpriced usage is flagged and contributes nothing to numeric totals. */
   cost(provider: ProviderId, model: string | undefined, usage: UsageCounts): CostBreakdown;
 }
 
@@ -254,6 +256,7 @@ export interface RequestEvent {
   cacheReadTokens: number;
   cacheWriteTokens: number;
   costUSD: number;
+  unpriced?: boolean;
   compacted: boolean;
   /** Tokens saved by compaction on this request. */
   tokensSaved: number;
@@ -286,6 +289,7 @@ export interface ShadowEvalEvent {
 
 export interface ReportSummary {
   totalCostUSD: number;
+  unpricedModels?: Array<{ provider: string; model: string; requests: number }>;
   totalTokensSaved: number;
   estSavedUSD: number;
   /** Cost spent on shadow-eval baseline requests (the "cost of the quality guarantee"). */

@@ -259,6 +259,20 @@ describe('startProxy (interceptor)', () => {
     expect(res.text).toContain('upstream is down');
   });
 
+  it('records unpriced requests without disrupting the response', async () => {
+    const store = new RecordingStore();
+    proxy = await launch({ store });
+    mock.setHandler((_req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ content: [], usage: { input_tokens: 11, output_tokens: 7 } }));
+    });
+    for (const model of ['absent', 'claude-sonnet-4-5-20250101']) {
+      const body = Buffer.from(JSON.stringify({ model, messages: [{ role: 'user', content: 'hi' }] }));
+      expect((await postToProxy(body)).status).toBe(200);
+    }
+    expect(store.requests.map(r => r.unpriced)).toEqual([true, true]);
+  });
+
   it('meters a non-streaming response and records usage/cost', async () => {
     const store = new RecordingStore();
     proxy = await launch({ store });

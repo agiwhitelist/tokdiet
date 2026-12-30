@@ -189,3 +189,12 @@ describe('renderTerminalReport', () => {
     expect(receivedOpts).toBeUndefined();
   });
 });
+
+it('labels spend as a subtotal when some requests could not be priced', () => {
+  const summary = makeSummary({ unpricedModels: [{ provider: 'openai', model: 'next', requests: 2 }] });
+  expect(formatReport(summary)).toContain('Priced subtotal');
+  expect(formatReport(summary)).toContain('Unpriced requests excluded from spend and savings: 2');
+  const [header, row] = toCSV([makeEvent({ unpriced: true, costUSD: 0 })]).split('\n');
+  expect(header.endsWith(',unpriced')).toBe(true);
+  expect(row.endsWith(',true')).toBe(true);
+});
