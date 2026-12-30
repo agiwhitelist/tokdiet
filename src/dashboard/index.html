@@ -121,6 +121,7 @@
   </header>
 
   <main>
+    <section class="card" id="pricingGaps" style="grid-column: 1 / -1; overflow-wrap: anywhere" hidden></section>
     <!-- (a) Live session -->
     <section class="card span-4">
       <h2>Live session</h2>
@@ -189,6 +190,7 @@
     summary: null,
     sessionTokens: 0,
     sessionCostUSD: 0,
+    sessionUnpriced: false,
     utilization: 0,
     latestDegradation: null,
     safeMode: { enabled: false, reason: "" },
@@ -198,7 +200,14 @@
   // ── Renderers ──────────────────────────────────────────────────────────────
   function renderSession() {
     $("sessTokens").textContent = int(state.sessionTokens);
-    $("sessCost").textContent = usd(state.sessionCostUSD);
+    $("sessCost").textContent = state.sessionUnpriced ? "Incomplete" : usd(state.sessionCostUSD);
+    const gaps = state.summary?.unpricedModels || [];
+    const warning = $("pricingGaps");
+    warning.hidden = !gaps.length;
+    warning.textContent = gaps.length
+      ? "Unpriced requests excluded from spend and savings: " +
+        gaps.map(r => `${r.provider}/${r.model || "(unknown)"} × ${int(r.requests)}`).join(", ")
+      : "";
     const u = Math.max(0, Math.min(1, +state.utilization || 0));
     $("utilPct").textContent = Math.round(u * 100) + "%";
     const bar = $("utilBar");
@@ -298,6 +307,7 @@
       }
       state.sessionTokens = tok;
       state.sessionCostUSD = cost;
+      state.sessionUnpriced = recent.some(r => r.sessionId === last.sessionId && r.unpriced);
       const lastDeg = recent.find((r) => r.qualityScore != null);
       if (lastDeg) state.latestDegradation = +lastDeg.qualityScore;
     }
@@ -311,8 +321,10 @@
       state.currentSessionId = r.sessionId;
       state.sessionTokens = 0;
       state.sessionCostUSD = 0;
+      state.sessionUnpriced = false;
     }
     state.sessionTokens += (+r.inputTokens || 0) + (+r.outputTokens || 0);
+    if (r.unpriced) state.sessionUnpriced = true;
     state.sessionCostUSD += (+r.costUSD || 0);
     if (Number.isFinite(+r.utilization)) state.utilization = +r.utilization;
     if (r.qualityScore != null) state.latestDegradation = +r.qualityScore;
@@ -325,6 +337,12 @@
   function bumpSummaryFromRequest(r) {
     if (!state.summary) state.summary = blankSummary();
     const s = state.summary;
+    if (r.unpriced) {
+      const gaps = s.unpricedModels ??= [];
+      const match = gaps.find(row => row.provider === r.provider && row.model === r.model);
+      if (match) match.requests++;
+      else gaps.push({ provider: r.provider, model: r.model, requests: 1 });
+    }
     s.totalCostUSD = (+s.totalCostUSD || 0) + (+r.costUSD || 0);
     s.totalTokensSaved = (+s.totalTokensSaved || 0) + (+r.tokensSaved || 0);
     s.estSavedUSD = (+s.estSavedUSD || 0) + (+r.costSavedUSD || 0);

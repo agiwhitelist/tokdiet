@@ -73,6 +73,23 @@ describe('SqliteStore', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  it('retains pricing gaps by provider and model without reclassifying old zeroes', () => {
+    store.recordRequest(makeRequest({ costUSD: 0 }));
+    store.recordRequest(makeRequest({ costUSD: 0, unpriced: false }));
+    const gap = { costUSD: 0, model: 'next', unpriced: true };
+    store.recordRequest(makeRequest({ ...gap, ts: 1100 }));
+    store.recordRequest(makeRequest({ ...gap, ts: 1200 }));
+    store.recordRequest(makeRequest({ ...gap, ts: 1300, provider: 'openai' }));
+    store.close();
+    store = openStore(dir);
+    expect(store.recentRequests(1)[0].unpriced).toBe(true);
+    expect(store.summary().unpricedModels).toEqual([
+      { provider: 'anthropic', model: 'next', requests: 2 },
+      { provider: 'openai', model: 'next', requests: 1 },
+    ]);
+    expect(store.summary({ since: 1200 }).unpricedModels?.map(r => r.requests)).toEqual([1, 1]);
+  });
+
   it('openStore returns a SqliteStore instance', () => {
     expect(store).toBeInstanceOf(SqliteStore);
   });

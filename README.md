@@ -248,7 +248,11 @@ Stands up a **mock** Anthropic upstream on loopback, starts the **real** `tokdie
 | **Gemini** | `:generateContent` / `/v1beta/…` | point the Gemini SDK base URL at the proxy |
 | **MiniMax** (and any OpenAI/Anthropic‑compatible API) | mimics OpenAI `/v1` & Anthropic `/anthropic` | `OPENAI_BASE_URL=http://localhost:7787/v1` + `TOKDIET_OPENAI_UPSTREAM=https://api.minimax.io` |
 
-Prices come from `pricing.json` (**USD per 1,000,000 tokens**, dated, user‑updatable, hot‑reloaded on `start`; exact match then longest‑prefix).
+Prices come from `pricing.json` (**USD per 1,000,000 tokens**, dated, user‑updatable, hot‑reloaded on `start`; exact match, then a single `-YYYYMMDD` or `-YYYY-MM-DD` snapshot suffix).
+Add an explicit entry for each new generation or variant. The dashboard lists unpriced
+requests by provider and model. Spend, savings and budget checks omit those amounts,
+so budget limits can be exceeded when rates are missing. Check the `unpriced` flag
+before using numeric request costs. Earlier records are not reclassified.
 
 ---
 

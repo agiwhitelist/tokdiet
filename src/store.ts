@@ -33,6 +33,7 @@ interface RequestRow {
   cacheReadTokens: number;
   cacheWriteTokens: number;
   costUSD: number;
+  unpriced: number;
   compacted: number;
   tokensSaved: number;
   costSavedUSD: number;
@@ -64,6 +65,7 @@ function rowToRequestEvent(r: RequestRow): RequestEvent {
     cacheReadTokens: r.cacheReadTokens,
     cacheWriteTokens: r.cacheWriteTokens,
     costUSD: r.costUSD,
+    unpriced: r.unpriced === 1,
     compacted: r.compacted !== 0,
     tokensSaved: r.tokensSaved,
     costSavedUSD: r.costSavedUSD,
@@ -110,12 +112,12 @@ export class SqliteStore implements Store {
       `INSERT INTO requests (
          ts, sessionId, provider, model, source, repo,
          inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens,
-         costUSD, compacted, tokensSaved, costSavedUSD, strategies,
+         costUSD, unpriced, compacted, tokensSaved, costSavedUSD, strategies,
          utilization, qualityScore, status, durationMs, proxyOverheadMs
        ) VALUES (
          @ts, @sessionId, @provider, @model, @source, @repo,
          @inputTokens, @outputTokens, @cacheReadTokens, @cacheWriteTokens,
-         @costUSD, @compacted, @tokensSaved, @costSavedUSD, @strategies,
+         @costUSD, @unpriced, @compacted, @tokensSaved, @costSavedUSD, @strategies,
          @utilization, @qualityScore, @status, @durationMs, @proxyOverheadMs
        )`,
     );
@@ -261,6 +263,12 @@ export class SqliteStore implements Store {
       );
     `);
 
+    // Record gaps at request time. Old zeroes cannot be reliably classified.
+    const columns = this.db.pragma('table_info(requests)') as Array<{ name: string }>;
+    if (!columns.some(column => column.name === 'unpriced')) {
+      this.db.exec('ALTER TABLE requests ADD COLUMN unpriced INTEGER NOT NULL DEFAULT 0');
+    }
+
     // Forward-compat for databases created before proxyOverheadMs existed: add
     // the column if missing. SQLite has no "ADD COLUMN IF NOT EXISTS", so run it
     // unconditionally and swallow the "duplicate column name" error it throws
@@ -287,6 +295,7 @@ export class SqliteStore implements Store {
       cacheReadTokens: e.cacheReadTokens,
       cacheWriteTokens: e.cacheWriteTokens,
       costUSD: e.costUSD,
+      unpriced: e.unpriced ? 1 : 0,
       compacted: e.compacted ? 1 : 0,
       tokensSaved: e.tokensSaved,
       costSavedUSD: e.costSavedUSD,
@@ -446,7 +455,14 @@ export class SqliteStore implements Store {
       }))
       .sort((a, b) => b.tokensSaved - a.tokensSaved);
 
+    const unpricedModels = this.db.prepare(
+      `SELECT provider, model, COUNT(*) AS requests FROM requests
+       WHERE ts >= ? AND unpriced = 1
+       GROUP BY provider, model ORDER BY requests DESC, provider, model`,
+    ).all(since) as ReportSummary['unpricedModels'];
+
     return {
+      unpricedModels,
       totalCostUSD: totals.totalCostUSD,
       totalTokensSaved: totals.totalTokensSaved,
       estSavedUSD: totals.estSavedUSD,

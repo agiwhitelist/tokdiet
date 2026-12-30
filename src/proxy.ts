@@ -742,6 +742,7 @@ export function startProxy(opts: StartProxyOptions): ProxyHandle {
       cacheReadTokens: finalUsage.cacheReadTokens ?? 0,
       cacheWriteTokens: finalUsage.cacheWriteTokens ?? 0,
       costUSD: cost.totalUSD,
+      unpriced: cost.unpriced,
       compacted: compChanged,
       tokensSaved: effectiveTokensSaved,
       costSavedUSD,

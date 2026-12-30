@@ -42,22 +42,20 @@ export class PricingImpl implements Pricing {
     if (!model) return undefined;
     const byModel = this.table.models[provider];
     if (!byModel) return undefined;
-    // Exact match.
-    if (byModel[model]) return byModel[model];
-    // Longest-prefix match (e.g. "claude-opus-4-8-20260101" -> "claude-opus-4").
-    let best: { key: string; price: ModelPrice } | undefined;
-    for (const [key, price] of Object.entries(byModel)) {
-      if (model.startsWith(key) && (!best || key.length > best.key.length)) {
-        best = { key, price };
-      }
-    }
-    return best?.price;
+    // A new generation or variant can have a different rate. Only strip a
+    // snapshot date, and only once, after checking for a snapshot override.
+    const lookup = (id: string) => Object.hasOwn(byModel, id) ? byModel[id] : undefined;
+    const exact = lookup(model);
+    if (exact) return exact;
+    const base = model.replace(/-(?:\d{8}|\d{4}-\d{2}-\d{2})$/, '');
+    return base !== model ? lookup(base) : undefined;
   }
 
   cost(provider: ProviderId, model: string | undefined, usage: UsageCounts): CostBreakdown {
     const price = this.priceFor(provider, model);
-    const zero: CostBreakdown = { inputUSD: 0, outputUSD: 0, cacheReadUSD: 0, cacheWriteUSD: 0, totalUSD: 0 };
-    if (!price) return zero;
+    if (!price) {
+      return { unpriced: true, inputUSD: 0, outputUSD: 0, cacheReadUSD: 0, cacheWriteUSD: 0, totalUSD: 0 };
+    }
     const inputUSD = (usage.inputTokens / PER_MILLION) * price.input;
     const outputUSD = (usage.outputTokens / PER_MILLION) * price.output;
     const cacheReadUSD = ((usage.cacheReadTokens ?? 0) / PER_MILLION) * (price.cacheRead ?? price.input);
